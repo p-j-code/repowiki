@@ -45,30 +45,71 @@ const FIRST = [
   /(^|\/)(index|main|app|server|cli|__init__)\.\w+$/i,
 ]
 const CODE = /\.(m?[jt]sx?|cjs|py|go|rs|rb|java|kt|swift|php|cs|cpp|cc|c|h|hpp|ex|exs|clj|scala|vue|svelte|dart|lua|sh|sql)$/i
+const PROSE = /\.(md|mdx|rst|txt|ya?ml|toml|json|html?|css|scss)$/i
 const SIDE = /(^|\/)(tests?|__tests__|spec|examples?|fixtures?|benchmarks?|docs?|\.github)\/|\.(test|spec)\./i
 
-const STOP = new Set('the and for with what where which how does this that are from into code file files work works repo project use used using when why can you explain about there'.split(' '))
+const STOP = new Set('the and for with what where which how does this that are from into code file files work works repo project use used using when why can you explain about there find right make made need happen happens'.split(' '))
 export const words = (text) => [...new Set(String(text).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)))]
 
-/** The files to read, most useful first. A question pulls matching files up. */
-export function chooseFiles(paths, { question = '', limit = 16 } = {}) {
-  const terms = words(question)
-  const score = (path) => {
-    const tier = FIRST.findIndex((r) => r.test(path))
-    let s = tier >= 0 ? 60 - tier * 6 : CODE.test(path) ? 14 : 0
-    s -= depth(path) * 2
-    if (SIDE.test(path)) s -= 20
-    const parts = words(path.replace(/([a-z])([A-Z])/g, '$1 $2'))
-    for (const t of terms) {
-      if (parts.some((w) => w === t)) s += 55
-      else if (t.length > 3 && parts.some((w) => w.startsWith(t.slice(0, 5)) || t.startsWith(w) && w.length > 3)) s += 40
-    }
-    return s
+/** "posting", "posters" and "posted" all become "post". */
+const stem = (word) => { const short = word.replace(/(ings?|ers?|ures?|ed|es|s)$/, ''); return short.length >= 4 ? short : word }
+
+/** How well a file's name fits the question: 0 when it doesn't. */
+function nameFit(path, terms) {
+  const parts = words(path.replace(/([a-z])([A-Z])/g, '$1 $2'))
+  let fit = 0
+  for (const t of terms) {
+    if (parts.includes(t)) fit += 55
+    else if (t.length > 3 && parts.some((w) => w.startsWith(stem(t)))) fit += 40
   }
-  return paths.filter((p) => !LOCK.test(p)).map((p) => [p, score(p)])
-    .filter(([, s]) => s > -12)
-    .sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)
-    .slice(0, limit).map(([p]) => p)
+  return fit
+}
+
+/** How likely a file is to explain the repo, from its name and place alone. */
+function importance(path) {
+  const tier = FIRST.findIndex((r) => r.test(path))
+  const base = tier >= 0 ? 60 - tier * 6 : CODE.test(path) ? 14 : PROSE.test(path) ? 2 : -20
+  return base - depth(path) * 2 - (SIDE.test(path) ? 20 : 0)
+}
+
+const inOrder = (paths, score) => paths.map((p) => [p, score(p)]).filter(([, s]) => s > -12)
+  .sort((a, b) => b[1] - a[1] || a[0].length - b[0].length).map(([p]) => p)
+
+/**
+ * The files to read, most useful first. For a question, half are the repo's
+ * main code and half have names that match, with tests and examples last.
+ */
+export function chooseFiles(paths, { question = '', limit = 16 } = {}) {
+  const readable = paths.filter((p) => !LOCK.test(p))
+  const main = inOrder(readable, importance)
+  const terms = words(question)
+  if (!terms.length) return main.slice(0, limit)
+  const aboutSide = /\b(test|example|sample|doc|benchmark)/i.test(question)
+  const named = readable.filter((p) => nameFit(p, terms) > 0 && (aboutSide || !SIDE.test(p)))
+  const best = inOrder(named, (p) => nameFit(p, terms) + importance(p)).slice(0, Math.ceil(limit / 2))
+  return [...new Set([...best, ...main])].slice(0, limit)
+}
+
+/** The stretch of a long file that says most about the question. */
+export function bestPart(text, terms, size) {
+  if (text.length <= size) return { text, cut: false }
+  const lower = text.toLowerCase()
+  const hits = []
+  terms.forEach((term, which) => {
+    const find = stem(term)
+    for (let at = lower.indexOf(find), n = 0; at >= 0 && n < 40; at = lower.indexOf(find, at + find.length), n++) hits.push({ at, which })
+  })
+  hits.sort((a, b) => a.at - b.at)
+  let best = { start: 0, score: 0 }
+  hits.forEach(({ at }, i) => {
+    const seen = new Set()
+    let count = 0
+    for (let j = i; j < hits.length && hits[j].at < at + size - 400; j++) { seen.add(hits[j].which); count++ }
+    const score = seen.size * 12 + count
+    if (score > best.score) best = { start: at, score }
+  })
+  const start = best.start < 400 ? 0 : lower.lastIndexOf('\n', best.start - 300) + 1
+  return { text: text.slice(start, start + size), cut: true }
 }
 
 const LANGUAGE = {

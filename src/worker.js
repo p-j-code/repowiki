@@ -2,11 +2,12 @@
 // file. The page sends a repo name, a commit and a file list; the Worker reads
 // the files from GitHub itself, so nobody can feed the AI made-up "source".
 
-import { chooseFiles, MAX_PATHS, parseRepo, readCommands } from '../public/repo.js'
+import { bestPart, chooseFiles, MAX_PATHS, parseRepo, readCommands, words } from '../public/repo.js'
 import { answerQuestion, explainRepo } from './ai.js'
 
 const MAX_BODY = 250_000
-const MAX_FILE = 7_000
+const MAX_FILE = 7_000 // what the AI sees of one file
+const MAX_READ = 24_000 // how far a question looks into a file
 const MAX_SOURCE = 44_000
 const DAY = 86_400
 const DAILY = { guide: 8, ask: 25 }
@@ -53,13 +54,16 @@ async function readRequest(request) {
   }
 }
 
-async function readFiles({ repo, sha }, wanted) {
+async function readFiles({ repo, sha, question }, wanted) {
+  const terms = words(question)
   const read = await Promise.all(wanted.map(async (path) => {
     try {
       const url = `https://raw.githubusercontent.com/${repo}/${sha}/${path.split('/').map(encodeURIComponent).join('/')}`
       const response = await fetch(url)
       if (!response.ok) { await response.body?.cancel(); return null }
-      const { text, cut } = await readUpTo(response.body, MAX_FILE)
+      const whole = await readUpTo(response.body, terms.length ? MAX_READ : MAX_FILE)
+      const part = bestPart(whole.text, terms, MAX_FILE)
+      const { text, cut } = { text: part.text, cut: whole.cut || part.cut }
       return text.trim() && !text.includes('\0') ? { path, text, cut } : null
     } catch { return null }
   }))
@@ -100,7 +104,7 @@ function aiTrouble(error) {
 
 async function guide(request, env, ctx) {
   const wanted = await readRequest(request)
-  const key = `guide:1:${await hash(JSON.stringify([env.MODEL, wanted.repo.toLowerCase(), wanted.sha, wanted.about, wanted.paths]))}`
+  const key = `guide:2:${await hash(JSON.stringify([env.MODEL, wanted.repo.toLowerCase(), wanted.sha, wanted.about, wanted.paths]))}`
   const saved = await env.STORE.get(key, 'json')
   if (saved) return json({ ...saved, saved: true })
 

@@ -103,6 +103,11 @@ test('a question reaches the AI with the files', async () => {
   assert.match(asked[0].messages[1].content, /=== src\/db\.js ===\nsave\(\)[\s\S]*Question: Where are orders saved\?$/)
 })
 
+test('an answer that names a missing file says so', async () => {
+  env.AI.run = async () => ({ response: 'See `src/db.js`, `src/router.js` and `npm run start`.' })
+  assert.equal((await call('ask', { question: 'Where are routes?' })).answer, 'See `src/db.js`, `src/router.js` (not in this repo) and `npm run start`.')
+})
+
 test('bad requests are refused', async () => {
   const bad = [{ repo: 'nope' }, { sha: 'main' }, { paths: [] }, { paths: ['../../other/repo/x'] }, { paths: ['a\nb'] }, { paths: [5] }, { paths: Array(1201).fill('a') }]
   for (const body of bad) assert.equal((await call('guide', body)).status, 400, JSON.stringify(body).slice(0, 60))

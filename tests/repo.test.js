@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { chooseFiles, fewerPaths, inRepo, MAX_PATHS, parseRepo, readCommands, readFacts, sourcePaths } from '../public/repo.js'
+import { bestPart, chooseFiles, fewerPaths, inRepo, MAX_PATHS, parseRepo, readCommands, readFacts, sourcePaths } from '../public/repo.js'
 
 test('recognises the ways people write a repo', () => {
   for (const input of ['expressjs/express', ' expressjs/express ', 'https://github.com/expressjs/express', 'github.com/expressjs/express/tree/master/lib', 'git@github.com:expressjs/express.git', 'https://www.github.com/expressjs/express.git?tab=readme']) {
@@ -37,6 +37,21 @@ test('a question pulls in the files it is about', () => {
   assert.ok(chooseFiles(paths, { question: 'How are invoices made?', limit: 3 }).includes('src/billing/invoice.js'))
   assert.ok(chooseFiles(paths, { question: 'where is auth checked', limit: 3 }).includes('src/authMiddleware.js'))
   assert.ok(chooseFiles(paths, { question: 'How is it tested?', limit: 4 }).includes('tests/index.test.js'))
+})
+
+test('a question keeps the main code and leaves examples for last', () => {
+  const repo = ['Readme.md', 'package.json', 'index.js', 'lib/application.js', 'lib/request.js', 'examples/route-map/index.js', 'examples/route-separation/index.js', 'test/Route.js', 'test/app.route.js', 'lib/view.js']
+  const chosen = chooseFiles(repo, { question: 'How does a request find the right route?', limit: 8 })
+  assert.equal(chosen[0], 'lib/request.js')
+  assert.ok(chosen.includes('lib/application.js') && chosen.includes('index.js'))
+})
+
+test('shows the part of a long file that the question is about', () => {
+  const text = `${'const filler = 1\n'.repeat(800)}function route(request) { return router.handle(request) }\n${'const more = 2\n'.repeat(800)}`
+  const part = bestPart(text, ['request', 'route'], 2000)
+  assert.ok(part.cut && part.text.length === 2000 && part.text.includes('function route(request)'))
+  assert.deepEqual(bestPart('short', ['request'], 2000), { text: 'short', cut: false })
+  assert.ok(bestPart(text, ['nothing'], 2000).text.startsWith('const filler'))
 })
 
 test('counts languages and folders', () => {
