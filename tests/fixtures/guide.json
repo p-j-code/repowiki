@@ -1,0 +1,30 @@
+{
+  "tagline": "Shows finished posts to a person for approval, then publishes them to Instagram, Facebook and YouTube.",
+  "overview": "ContentStudio Poster is for small businesses that already have finished videos, images and texts. A person previews each piece in a web dashboard, edits the captions, and posts it now or schedules it.\n\nIt is four small services that share folders and a Redis queue. There is no database: a piece is a folder that moves from `PENDING` to `PUBLISHED`. `DRY_RUN` is on as shipped, so nothing is sent to a social network.",
+  "parts": [
+    {"id": "watcher", "name": "Watcher", "path": "services/watcher", "does": "Notices a new folder or ZIP file and checks it for missing files, unsuitable images and unsafe paths."},
+    {"id": "dashboard", "name": "Approval dashboard", "path": "services/approval-ui", "does": "The web page where a person previews a piece, edits captions and approves it."},
+    {"id": "bot", "name": "Telegram bot", "path": "services/approval-ui/hub-bot.js", "does": "Lets a person approve from Telegram instead of the dashboard."},
+    {"id": "queue", "name": "Queue", "path": "shared/enqueue.js", "does": "Puts one job per platform into Redis, so one failure doesn't stop the others."},
+    {"id": "worker", "name": "Queue worker", "path": "services/queue-worker", "does": "Takes each job, posts it, and saves progress so a crash never posts twice."},
+    {"id": "posters", "name": "Platform posters", "path": "services/queue-worker/posters", "does": "One file per social network, each speaking that network's own upload steps."},
+    {"id": "refresher", "name": "Token refresher", "path": "services/token-refresher", "does": "Keeps the logins valid and sends a login link when Meta's access expires."},
+    {"id": "ghost", "name": "Invented part", "path": "services/not-real", "does": "This must be dropped."}
+  ],
+  "links": [
+    {"from": "watcher", "to": "dashboard", "what": "checked pieces"},
+    {"from": "dashboard", "to": "queue", "what": "approved pieces"},
+    {"from": "bot", "to": "queue", "what": "approvals from Telegram"},
+    {"from": "queue", "to": "worker", "what": "one job per platform"},
+    {"from": "worker", "to": "posters", "what": "media and captions"},
+    {"from": "worker", "to": "dashboard", "what": "published or failed state"},
+    {"from": "refresher", "to": "posters", "what": "valid access tokens"},
+    {"from": "refresher", "to": "bot", "what": "login link when access expires"}
+  ],
+  "start": [
+    {"path": "services/watcher/index.js", "why": "Where a new piece enters the system."},
+    {"path": "services/approval-ui/lib/handoff.js", "why": "How approving stays safe when Redis stops answering."},
+    {"path": "services/queue-worker/checkpoint.js", "why": "How a half-finished post continues instead of starting again."},
+    {"path": "docs/integration.md", "why": "What the other two services send and receive."}
+  ]
+}

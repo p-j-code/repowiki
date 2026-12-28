@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RepoWiki: a map of any GitHub repo</title>
+<meta name="description" content="Paste a public GitHub repo and get a map of its parts, how they connect and where to start reading.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="band">
+  <a class="mark" href="/"><img src="/favicon.svg" alt="" width="28" height="28">RepoWiki</a>
+  <a href="https://github.com/p-j-code">Made by Prem Jethwa</a>
+</header>
+<main>
+  <section class="finder">
+    <h1>A map of any GitHub repo</h1>
+    <p class="lead">RepoWiki reads the main files of a public repo, then shows its parts, how they connect and where to start reading.</p>
+    <form id="find" class="row">
+      <label for="repo">Public GitHub repo</label>
+      <input id="repo" name="repo" type="text" placeholder="owner/repo or a github.com link" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+      <button>Draw the map</button>
+    </form>
+    <p class="examples">Try <a href="/p-j-code/contentstudio-poster">p-j-code/contentstudio-poster</a> <a href="/expressjs/express">expressjs/express</a> <a href="/pallets/flask">pallets/flask</a></p>
+  </section>
+  <p id="status" role="status"></p>
+  <article id="guide" hidden></article>
+</main>
+<footer>
+  <p>Explanations are written by AI from the files listed on each page, so check anything important in the code. Paths, commands and counts come straight from the repo.</p>
+  <p>Public repos only. Guides are kept for 30 days so the next visitor gets them at once. Questions aren't kept.</p>
+</footer>
+</body>
+</html>

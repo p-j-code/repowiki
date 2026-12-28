@@ -1,0 +1,13 @@
+{
+  "name": "repowiki",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A map of any public GitHub repo: its parts, how they connect and where to start reading.",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "test": "node --test"
+  }
+}
