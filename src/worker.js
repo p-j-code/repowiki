@@ -1,6 +1,7 @@
 // Two endpoints: POST /api/guide and POST /api/ask. Everything else is a static
-// file. The page sends a repo name, a commit and a file list; the Worker reads
-// the files from GitHub itself, so nobody can feed the AI made-up "source".
+// file. The page sends a repo name, a commit, its file list and which files to
+// read; the Worker reads them from GitHub itself, so nobody can feed the AI
+// made-up "source". Work the page can do stays there: a free Worker gets 10 ms.
 
 import { bestPart, chooseFiles, MAX_PATHS, parseRepo, readCommands, words } from '../public/repo.js'
 import { answerQuestion, explainRepo } from './ai.js'
@@ -8,6 +9,7 @@ import { answerQuestion, explainRepo } from './ai.js'
 const MAX_BODY = 250_000
 const MAX_FILE = 7_000 // what the AI sees of one file
 const MAX_READ = 24_000 // how far a question looks into a file
+const MAX_FILES = 16
 const MAX_SOURCE = 44_000
 const DAY = 86_400
 const DAILY = { guide: 8, ask: 25 }
@@ -45,26 +47,36 @@ async function readRequest(request) {
   const good = repo && /^[0-9a-f]{40}$/.test(body.sha ?? '') && paths.length > 0 && paths.length <= MAX_PATHS &&
     paths.every((p) => typeof p === 'string' && p.length < 300 && !/[\n\r]|(^|\/)\.{1,2}(\/|$)/.test(p))
   if (!good) throw new Refusal(400, 'bad_request')
+  const question = typeof body.question === 'string' ? body.question.trim().slice(0, 400) : ''
+  const read = body.read ?? chooseFiles(paths, { question })
+  if (!Array.isArray(read) || !read.length || read.length > MAX_FILES || !read.every((p) => paths.includes(p))) throw new Refusal(400, 'bad_request')
   return {
     repo,
     sha: body.sha,
     paths,
+    read: [...new Set(read)],
+    question,
     about: typeof body.about === 'string' ? body.about.replace(/\s+/g, ' ').slice(0, 300) : '',
-    question: typeof body.question === 'string' ? body.question.trim().slice(0, 400) : '',
   }
 }
 
-async function readFiles({ repo, sha, question }, wanted) {
+/** The start of a file. Asking GitHub for only that much keeps the work small. */
+async function readStart(url, max) {
+  const response = await fetch(url, { headers: { Range: `bytes=0-${max - 1}`, 'Accept-Encoding': 'identity' } })
+  if (!response.ok) { await response.body?.cancel(); return { text: '', cut: false } }
+  if (response.status !== 206) return readUpTo(response.body, max)
+  const size = Number(response.headers.get('Content-Range')?.split('/')[1])
+  return { text: (await response.text()).replace(/\uFFFD+$/, ''), cut: !(size <= max) }
+}
+
+async function readFiles({ repo, sha, question, read: wanted }) {
   const terms = words(question)
   const read = await Promise.all(wanted.map(async (path) => {
     try {
       const url = `https://raw.githubusercontent.com/${repo}/${sha}/${path.split('/').map(encodeURIComponent).join('/')}`
-      const response = await fetch(url)
-      if (!response.ok) { await response.body?.cancel(); return null }
-      const whole = await readUpTo(response.body, terms.length ? MAX_READ : MAX_FILE)
-      const part = bestPart(whole.text, terms, MAX_FILE)
-      const { text, cut } = { text: part.text, cut: whole.cut || part.cut }
-      return text.trim() && !text.includes('\0') ? { path, text, cut } : null
+      const start = await readStart(url, terms.length ? MAX_READ : MAX_FILE)
+      const part = bestPart(start.text, terms, MAX_FILE)
+      return part.text.trim() && !part.text.includes('\0') ? { path, text: part.text, cut: start.cut || part.cut } : null
     } catch { return null }
   }))
   let room = MAX_SOURCE
@@ -89,7 +101,7 @@ const visitorOf = (request) => request.headers.get('CF-Connecting-IP') ?? 'local
 /** A fair share each, so one visitor can't use up the day's free AI. */
 async function takeTurn(request, env, kind) {
   const day = new Date().toISOString().slice(0, 10)
-  const key = `turns:${kind}:${await hash(`${day}:${visitorOf(request)}`)}`
+  const key = `share:${kind}:${await hash(`${day}:${visitorOf(request)}`)}`
   const used = Number(await env.STORE.get(key)) || 0
   if (used >= DAILY[kind]) throw new Refusal(429, 'daily_share')
   await env.STORE.put(key, String(used + 1), { expirationTtl: DAY })
@@ -104,11 +116,11 @@ function aiTrouble(error) {
 
 async function guide(request, env, ctx) {
   const wanted = await readRequest(request)
-  const key = `guide:2:${await hash(JSON.stringify([env.MODEL, wanted.repo.toLowerCase(), wanted.sha, wanted.about, wanted.paths]))}`
+  const key = `guide:3:${await hash(JSON.stringify([env.MODEL, wanted.repo.toLowerCase(), wanted.sha, wanted.about, wanted.paths, wanted.read]))}`
   const saved = await env.STORE.get(key, 'json')
   if (saved) return json({ ...saved, saved: true })
 
-  const files = await readFiles(wanted, chooseFiles(wanted.paths))
+  const files = await readFiles(wanted)
   const base = { commands: readCommands(wanted.paths, files), read: files.map((f) => f.path) }
   let trouble
   try {
@@ -127,7 +139,7 @@ async function ask(request, env) {
   const wanted = await readRequest(request)
   if (wanted.question.length < 3) throw new Refusal(400, 'no_question')
   await takeTurn(request, env, 'ask')
-  const files = await readFiles(wanted, chooseFiles(wanted.paths, { question: wanted.question, limit: 14 }))
+  const files = await readFiles(wanted)
   try {
     return json({ answer: await answerQuestion(env, { ...wanted, files }, wanted.question), read: files.map((f) => f.path) })
   } catch (error) {

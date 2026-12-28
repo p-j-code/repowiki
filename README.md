@@ -5,7 +5,8 @@ Paste a public GitHub repo and get a map of it: the parts, how they connect, and
 ## How it works
 
 1. The page asks GitHub for the repo's file list. This runs in the visitor's browser, so everybody uses their own GitHub allowance (60 lookups an hour, two per repo).
-2. A [Cloudflare Worker](src/worker.js) picks up to 16 files worth reading, such as the readme, the manifest and the entry points, and downloads them from GitHub. For a question, it adds the files whose names match and reads the part of each that fits best.
+2. The page picks up to 16 files worth reading, such as the readme, the manifest and the entry points. For a question, it adds the files whose names match.
+3. A [Cloudflare Worker](src/worker.js) downloads the start of each one from GitHub, and for a question keeps the part that fits best.
 3. An open model on Workers AI explains what it sees as JSON.
 4. [The reply is checked](src/ai.js) against the real file list. A part, link or file that does not exist in the repo is dropped, and an answer that names a missing file says so.
 5. The page draws the parts as [a metro map](public/map.js). It has no dependencies.
@@ -16,7 +17,7 @@ Paths, counts and commands never come from the AI. If the AI is unavailable, the
 
 - Workers AI gives 10,000 neurons a day on the free plan. After that, AI calls fail until midnight UTC and nothing is billed.
 - Each visitor gets 8 new guides and 25 questions a day, and 10 requests a minute. Finished guides are saved for 30 days, and opening a saved one uses no AI.
-- The Worker reads files from GitHub itself instead of trusting text sent by the page. A saved guide belongs to one exact commit, file list and description, so nobody can plant a false one for others.
+- The Worker reads files from GitHub itself instead of trusting text sent by the page. A saved guide belongs to one exact commit, file list, choice of files and description, so nobody can plant a false one for others.
 - Text from repos and from the AI is only ever added to the page as text, and a strict Content Security Policy blocks everything else.
 - Repo text is sent to the model as untrusted data. That lowers the risk of a repo steering its own guide, but can't remove it.
 

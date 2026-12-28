@@ -32,10 +32,13 @@ beforeEach(() => {
     STORE: { get: async (k, type) => (type === 'json' ? JSON.parse(store.get(k) ?? 'null') : store.get(k) ?? null), put: async (k, v) => void store.set(k, v) },
     AI: { run: async (model, input) => { asked.push(input); return { choices: [{ message: { content: `\`\`\`json\n${JSON.stringify(GUIDE)}\n\`\`\`` } }] } } },
   }
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, { headers } = {}) => {
     assert.ok(url.startsWith(`https://raw.githubusercontent.com/me/shop/${SHA}/`), url)
     const text = FILES[url.split(`${SHA}/`)[1]]
-    return new Response(text ?? 'missing', { status: text ? 200 : 404 })
+    if (!text) return new Response('missing', { status: 404 })
+    const bytes = new TextEncoder().encode(text)
+    const end = Number(headers.Range.split('-')[1]) + 1
+    return new Response(bytes.slice(0, end), { status: 206, headers: { 'Content-Range': `bytes 0-${Math.min(end, bytes.length) - 1}/${bytes.length}` } })
   }
   console.error = () => {}
 })
@@ -106,6 +109,21 @@ test('a question reaches the AI with the files', async () => {
 test('an answer that names a missing file says so', async () => {
   env.AI.run = async () => ({ response: 'See `src/db.js`, `src/router.js` and `npm run start`.' })
   assert.equal((await call('ask', { question: 'Where are routes?' })).answer, 'See `src/db.js`, `src/router.js` (not in this repo) and `npm run start`.')
+})
+
+test('only the start of a long file is read, without a broken last letter', async () => {
+  FILES['src/index.js'] = `a${'é'.repeat(5000)}`
+  await call('guide')
+  FILES['src/index.js'] = 'start()'
+  const sent = asked[0].messages[1].content
+  assert.match(sent, /=== src\/index\.js \(part of the file\) ===/)
+  assert.match(sent, /=== src\/db\.js ===/)
+  assert.ok(!sent.includes('\uFFFD'))
+})
+
+test('the page picks the files, but only from the repo', async () => {
+  assert.deepEqual((await call('guide', { read: ['src/db.js', 'src/index.js'] })).read, ['src/db.js', 'src/index.js'])
+  for (const read of [[], ['src/ghost.js'], 'src/db.js', Array(17).fill('src/db.js')]) assert.equal((await call('guide', { read })).status, 400)
 })
 
 test('an answer that ran out of room ends at a full sentence', async () => {

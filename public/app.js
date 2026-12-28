@@ -1,4 +1,4 @@
-import { fewerPaths, inRepo, parseRepo, readFacts, sourcePaths } from '/repo.js'
+import { chooseFiles, fewerPaths, inRepo, parseRepo, readFacts, sourcePaths } from '/repo.js'
 import { colourOf, drawMap, focusStation } from '/map.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -147,7 +147,7 @@ function askSection(repo, turn) {
     reply.setAttribute('role', 'status')
     answers.prepend(el('li', {}, el('h3', { textContent: question }), reply))
     try {
-      const { answer, read } = await api('ask', { ...repo.request, question })
+      const { answer, read } = await api('ask', { ...repo.request, question, read: chooseFiles(repo.request.paths, { question, limit: 14 }) })
       reply.replaceChildren(prose(answer, repo), readList(repo, read))
       input.value = ''
     } catch (error) { reply.textContent = say(error.code) }
@@ -200,7 +200,8 @@ async function open(input) {
     show('Finding the repo…', true)
     const repo = await lookUp(name)
     if (turn !== current) return
-    repo.request = { repo: repo.name, sha: repo.sha, about: repo.about, paths: fewerPaths(repo.paths) }
+    const paths = fewerPaths(repo.paths)
+    repo.request = { repo: repo.name, sha: repo.sha, about: repo.about, paths, read: chooseFiles(paths) }
     show('Reading its main files and writing the guide. This can take up to a minute.', true)
     const result = await api('guide', repo.request)
     if (turn !== current) return
