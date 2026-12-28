@@ -46,7 +46,9 @@ async function run(env, system, user, options) {
     chat_template_kwargs: { enable_thinking: false },
     ...options,
   })
-  const text = replyText(reply).trim()
+  let text = replyText(reply).trim()
+  // Ran out of room: end at the last full sentence instead of mid-word.
+  if (reply?.choices?.[0]?.finish_reason === 'length') text = text.slice(0, text.search(/[.!?`)][^.!?]*$/) + 1)
   if (!text) throw new Error('empty reply')
   return text
 }

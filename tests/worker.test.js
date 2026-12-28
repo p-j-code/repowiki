@@ -108,6 +108,14 @@ test('an answer that names a missing file says so', async () => {
   assert.equal((await call('ask', { question: 'Where are routes?' })).answer, 'See `src/db.js`, `src/router.js` (not in this repo) and `npm run start`.')
 })
 
+test('an answer that ran out of room ends at a full sentence', async () => {
+  const cut = (content) => async () => ({ choices: [{ finish_reason: 'length', message: { content } }] })
+  env.AI.run = cut('It starts in the index. Then the provided files do')
+  assert.equal((await call('ask', { question: 'Where does it start?' })).answer, 'It starts in the index.')
+  env.AI.run = cut('The provided files do')
+  assert.equal((await call('ask', { question: 'Where does it start?' })).error, 'ai_failed')
+})
+
 test('bad requests are refused', async () => {
   const bad = [{ repo: 'nope' }, { sha: 'main' }, { paths: [] }, { paths: ['../../other/repo/x'] }, { paths: ['a\nb'] }, { paths: [5] }, { paths: Array(1201).fill('a') }]
   for (const body of bad) assert.equal((await call('guide', body)).status, 400, JSON.stringify(body).slice(0, 60))

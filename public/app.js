@@ -81,7 +81,7 @@ async function lookUp(name) {
   return repo
 }
 
-/** Plain text with `code` and - lists. Everything is added as text, never as HTML. */
+/** Plain text with `code`, **bold** and lists. Everything is added as text, never as HTML. */
 function prose(text, repo) {
   const box = el('div', { className: 'prose' })
   const inline = (line) => line.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((bit) => {
@@ -93,10 +93,11 @@ function prose(text, repo) {
   })
   let bullets = null
   for (const line of text.split(/\n+/).map((l) => l.trim()).filter(Boolean)) {
-    const item = line.match(/^(?:[-*]|\d+\.)\s+(.*)/)
+    const item = line.match(/^([-*]|\d+\.)\s+(.*)/)
     if (item) {
-      if (!bullets) box.append(bullets = el('ul'))
-      bullets.append(el('li', {}, inline(item[1])))
+      const kind = /\d/.test(item[1]) ? 'OL' : 'UL'
+      if (bullets?.tagName !== kind) box.append(bullets = el(kind))
+      bullets.append(el('li', {}, inline(item[2])))
     } else {
       bullets = null
       box.append(el('p', {}, inline(line)))

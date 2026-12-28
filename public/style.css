@@ -54,9 +54,11 @@ button:disabled { opacity: .55; cursor: default; }
 #guide section { margin-top: 44px; }
 #guide h2 { font-size: 26px; margin-bottom: 14px; }
 .prose { max-width: 42em; }
-.prose p + p, .prose ul { margin-top: 12px; }
-.prose li { padding-left: 16px; position: relative; }
-.prose li::before { content: ""; position: absolute; left: 0; top: .65em; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+.prose p + p, .prose ul, .prose ol, .prose ul + p, .prose ol + p { margin-top: 12px; }
+.prose ol { list-style: decimal; padding-left: 24px; }
+.prose ol li + li { margin-top: 6px; }
+.prose ul li { padding-left: 16px; position: relative; }
+.prose ul li::before { content: ""; position: absolute; left: 0; top: .65em; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
 .prose code, .start code { background: var(--wash); padding: 1px 5px; }
 
 .map { position: relative; padding-left: var(--gutter, 60px); }
