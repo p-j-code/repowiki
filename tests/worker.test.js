@@ -121,6 +121,15 @@ test('only the start of a long file is read, without a broken last letter', asyn
   assert.ok(!sent.includes('\uFFFD'))
 })
 
+test('files that would not fit are never downloaded', async () => {
+  const many = Array.from({ length: 16 }, (_, i) => `src/long${i}.js`)
+  let downloads = 0
+  globalThis.fetch = async () => { downloads++; return new Response('x'.repeat(7000), { status: 206, headers: { 'Content-Range': 'bytes 0-6999/9000' } }) }
+  const { read } = await call('ask', { paths: [...PATHS, ...many], read: many, question: 'Where does it start?' })
+  assert.equal(read.length, 7)
+  assert.equal(downloads, 8)
+})
+
 test('the page picks the files, but only from the repo', async () => {
   assert.deepEqual((await call('guide', { read: ['src/db.js', 'src/index.js'] })).read, ['src/db.js', 'src/index.js'])
   for (const read of [[], ['src/ghost.js'], 'src/db.js', Array(17).fill('src/db.js')]) assert.equal((await call('guide', { read })).status, 400)

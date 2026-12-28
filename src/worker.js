@@ -69,23 +69,28 @@ async function readStart(url, max) {
   return { text: (await response.text()).replace(/\uFFFD+$/, ''), cut: !(size <= max) }
 }
 
-async function readFiles({ repo, sha, question, read: wanted }) {
-  const terms = words(question)
-  const read = await Promise.all(wanted.map(async (path) => {
-    try {
-      const url = `https://raw.githubusercontent.com/${repo}/${sha}/${path.split('/').map(encodeURIComponent).join('/')}`
-      const start = await readStart(url, terms.length ? MAX_READ : MAX_FILE)
-      const part = bestPart(start.text, terms, MAX_FILE)
-      return part.text.trim() && !part.text.includes('\0') ? { path, text: part.text, cut: start.cut || part.cut } : null
-    } catch { return null }
-  }))
-  let room = MAX_SOURCE
+async function readFile({ repo, sha }, path, terms) {
+  try {
+    const url = `https://raw.githubusercontent.com/${repo}/${sha}/${path.split('/').map(encodeURIComponent).join('/')}`
+    const start = await readStart(url, terms.length ? MAX_READ : MAX_FILE)
+    const { text, cut } = bestPart(start.text, terms, MAX_FILE)
+    return text.trim() && !text.includes('\0') ? { path, text, cut: start.cut || cut } : null
+  } catch { return null }
+}
+
+/** Reads the files in order, a few at a time, until there is no room for more. */
+async function readFiles(wanted) {
+  const terms = words(wanted.question)
   const files = []
-  for (const file of read) {
-    if (!file || room < 400) continue
-    const text = file.text.slice(0, room)
-    files.push({ path: file.path, text, cut: file.cut || text.length < file.text.length })
-    room -= text.length
+  let room = MAX_SOURCE
+  for (let i = 0; i < wanted.read.length && room >= 400; i += 4) {
+    const some = await Promise.all(wanted.read.slice(i, i + 4).map((path) => readFile(wanted, path, terms)))
+    for (const file of some) {
+      if (!file || room < 400) continue
+      const text = file.text.slice(0, room)
+      files.push({ path: file.path, text, cut: file.cut || text.length < file.text.length })
+      room -= text.length
+    }
   }
   if (!files.length) throw new Refusal(404, 'unreadable')
   return files
