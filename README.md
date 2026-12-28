@@ -2,6 +2,8 @@
 
 Paste a public GitHub repo and get a map of it: the parts, how they connect, and which files to read first. Then ask questions about the code.
 
+**[Try it live](https://repowiki.premjethwa.workers.dev)** with any public repo. No account needed. The free AI has a daily limit; once it is used up, the page still shows the repo's folders, commands and main files.
+
 ## How it works
 
 1. The page asks GitHub for the repo's file list. This runs in the visitor's browser, so everybody uses their own GitHub allowance (60 lookups an hour, two per repo).
