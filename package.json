@@ -8,6 +8,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "eval": "node evals/run.mjs && node evals/run.mjs --fresh"
   }
 }

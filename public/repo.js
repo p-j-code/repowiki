@@ -90,26 +90,78 @@ export function chooseFiles(paths, { question = '', limit = 16 } = {}) {
   return [...new Set([...best, ...main])].slice(0, limit)
 }
 
-/** The stretch of a long file that says most about the question. */
-export function bestPart(text, terms, size) {
-  if (text.length <= size) return { text, cut: false }
-  const lower = text.toLowerCase()
-  const hits = []
-  terms.forEach((term, which) => {
-    const find = stem(term)
-    for (let at = lower.indexOf(find), n = 0; at >= 0 && n < 40; at = lower.indexOf(find, at + find.length), n++) hits.push({ at, which })
-  })
-  hits.sort((a, b) => a.at - b.at)
-  let best = { start: 0, score: 0 }
-  hits.forEach(({ at }, i) => {
-    const seen = new Set()
-    let count = 0
-    for (let j = i; j < hits.length && hits[j].at < at + size - 400; j++) { seen.add(hits[j].which); count++ }
-    const score = seen.size * 12 + count
-    if (score > best.score) best = { start: at, score }
-  })
-  const start = best.start < 400 ? 0 : lower.lastIndexOf('\n', best.start - 300) + 1
-  return { text: text.slice(start, start + size), cut: true }
+/** Cuts a file into pieces of up to about 1,500 characters, where a new top-level part begins if possible. */
+export function splitCode(text, size = 1500) {
+  const pieces = []
+  let start = 0
+  let end = 0
+  let edge = 0 // the last good place to cut
+  while (end < text.length) {
+    const next = text.indexOf('\n', end) + 1 || text.length
+    // A line that isn't indented, after an empty one, begins something new
+    if (end > start && /\S/.test(text[end]) && text[end - 1] === '\n' && (end < 2 || text[end - 2] === '\n')) edge = end
+    if (next - start > size && end > start) {
+      const at = edge > start + size / 4 ? edge : end
+      pieces.push({ at: start, text: text.slice(start, at) })
+      start = at
+    }
+    end = next
+  }
+  if (start < text.length) pieces.push({ at: start, text: text.slice(start) })
+  return pieces
+}
+
+const MAKES = /^\s*(export |default |public |private |static |async |pub )*(function|class|def|func|fn|const|type|interface|struct|module|impl)\b|^\s*[\w.]+\s*=\s*(async )?(function|\()/
+const K = 1.2 // how soon more of the same word stops counting
+const B = 0.6 // how much a long piece is held back
+
+/**
+ * Scores every piece of every file against the question with BM25: a word counts for more when few
+ * pieces have it, and for less each time it comes again. A word in the line that makes something,
+ * such as `function redirect`, counts as four, and one in the file's name as two.
+ */
+export function rankPieces(files, question) {
+  const terms = words(question).map(stem)
+  const pieces = files.flatMap((file, f) => splitCode(file.text).map((piece) => ({ ...piece, file: f, counts: [], score: 0 })))
+  const usual = pieces.reduce((sum, p) => sum + p.text.length, 0) / (pieces.length || 1)
+  const names = files.map((f) => f.path.toLowerCase())
+  for (const term of terms) {
+    let having = 0
+    for (const p of pieces) {
+      const lower = (p.lower ??= p.text.toLowerCase())
+      let count = names[p.file].includes(term) ? 2 : 0
+      for (let at = lower.indexOf(term), n = 0; at >= 0 && n < 12; at = lower.indexOf(term, at + term.length), n++) {
+        const line = p.text.slice(lower.lastIndexOf('\n', at) + 1, at + term.length)
+        count += MAKES.test(line) ? 4 : 1
+      }
+      p.counts.push(count)
+      if (count) having++
+    }
+    const rare = Math.log(1 + (pieces.length - having + 0.5) / (having + 0.5))
+    const which = pieces[0]?.counts.length - 1
+    for (const p of pieces) {
+      const count = p.counts[which]
+      if (count) p.score += (rare * count * (K + 1)) / (count + K * (1 - B + (B * p.text.length) / usual))
+    }
+  }
+  return pieces.sort((a, b) => b.score - a.score || a.file - b.file || a.at - b.at)
+}
+
+/** The best pieces that fit in `room`, back in their own order. `always` names files whose start is kept. */
+export function bestPieces(files, question, { room, always = [] }) {
+  const keep = new Set()
+  let left = room
+  const take = (p) => { if (!keep.has(p) && p.text.length <= left) { keep.add(p); left -= p.text.length } }
+  const ranked = rankPieces(files, question)
+  for (const p of ranked) if (p.at === 0 && always.includes(files[p.file].path)) take(p)
+  ranked.forEach(take) // pieces without any of the words come last, and only if there is room
+  return files.map((file, f) => {
+    const mine = [...keep].filter((p) => p.file === f).sort((a, b) => a.at - b.at)
+    let text = ''
+    let end = 0
+    for (const p of mine) { text += (p.at > end ? '\n[...]\n' : '') + p.text; end = p.at + p.text.length }
+    return { path: file.path, text, cut: file.cut || end < file.text.length || mine.length < 1 }
+  }).filter((f) => f.text.trim())
 }
 
 const LANGUAGE = {

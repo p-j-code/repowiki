@@ -1,0 +1,200 @@
+[
+ {
+  "repo": "psf/requests",
+  "sha": "c184a0aa7339f34552864ca8adcd1b9b5191e9ea",
+  "questions": [
+   {
+    "ask": "How are redirects followed?",
+    "file": "src/requests/sessions.py",
+    "line": "def resolve_redirects("
+   },
+   {
+    "ask": "When is my password dropped on a redirect?",
+    "file": "src/requests/sessions.py",
+    "line": "def should_strip_auth("
+   },
+   {
+    "ask": "How does raise_for_status decide what is an error?",
+    "file": "src/requests/models.py",
+    "line": "def raise_for_status("
+   },
+   {
+    "ask": "How are files uploaded?",
+    "file": "src/requests/models.py",
+    "line": "def _encode_files("
+   },
+   {
+    "ask": "How does digest login work?",
+    "file": "src/requests/auth.py",
+    "line": "def build_digest_header("
+   },
+   {
+    "ask": "Where are proxies read from the environment?",
+    "file": "src/requests/utils.py",
+    "line": "def get_environ_proxies("
+   },
+   {
+    "ask": "How does it use a netrc file?",
+    "file": "src/requests/utils.py",
+    "line": "def get_netrc_auth("
+   },
+   {
+    "ask": "How are SSL certificates checked?",
+    "file": "src/requests/adapters.py",
+    "line": "def cert_verify("
+   },
+   {
+    "ask": "How are cookies stored?",
+    "file": "src/requests/cookies.py",
+    "line": "class RequestsCookieJar("
+   },
+   {
+    "ask": "How are query parameters added to the URL?",
+    "file": "src/requests/models.py",
+    "line": "def prepare_url("
+   },
+   {
+    "ask": "How can I run a hook on every response?",
+    "file": "src/requests/hooks.py",
+    "line": "def dispatch_hook("
+   },
+   {
+    "ask": "How is the body of a response parsed as JSON?",
+    "file": "src/requests/models.py",
+    "line": "def json("
+   }
+  ]
+ },
+ {
+  "repo": "axios/axios",
+  "sha": "f62b93b99eaaa19562792d22d249039ca8ec0d9a",
+  "questions": [
+   {
+    "ask": "How do interceptors get added?",
+    "file": "lib/core/InterceptorManager.js",
+    "line": "use(fulfilled, rejected, options)"
+   },
+   {
+    "ask": "How is a request cancelled?",
+    "file": "lib/cancel/CancelToken.js",
+    "line": "class CancelToken"
+   },
+   {
+    "ask": "How do query params end up in the URL?",
+    "file": "lib/helpers/buildURL.js",
+    "line": "function buildURL("
+   },
+   {
+    "ask": "How are my settings merged with the defaults?",
+    "file": "lib/core/mergeConfig.js",
+    "line": "function mergeConfig("
+   },
+   {
+    "ask": "How does it choose between xhr, http and fetch?",
+    "file": "lib/adapters/adapters.js",
+    "line": "function getAdapter("
+   },
+   {
+    "ask": "Which status codes count as an error?",
+    "file": "lib/core/settle.js",
+    "line": "function settle("
+   },
+   {
+    "ask": "How is the XSRF token added?",
+    "file": "lib/helpers/resolveConfig.js",
+    "line": "cookies.read("
+   },
+   {
+    "ask": "How is an object turned into form data?",
+    "file": "lib/helpers/toFormData.js",
+    "line": "function toFormData("
+   },
+   {
+    "ask": "What is inside an error from a failed request?",
+    "file": "lib/core/AxiosError.js",
+    "line": "class AxiosError"
+   },
+   {
+    "ask": "How are header names normalised?",
+    "file": "lib/core/AxiosHeaders.js",
+    "line": "function normalizeHeader("
+   },
+   {
+    "ask": "How is upload progress reported?",
+    "file": "lib/helpers/progressEventReducer.js",
+    "line": "export const progressEventReducer"
+   },
+   {
+    "ask": "How does the request body become JSON?",
+    "file": "lib/defaults/index.js",
+    "line": "function transformRequest("
+   }
+  ]
+ },
+ {
+  "repo": "spf13/cobra",
+  "sha": "7e347144575b042e329f09a3d14110197f6d293a",
+  "questions": [
+   {
+    "ask": "How does it find the right subcommand?",
+    "file": "command.go",
+    "line": "func (c *Command) Find("
+   },
+   {
+    "ask": "How does it suggest a command when I misspell one?",
+    "file": "command.go",
+    "line": "func (c *Command) SuggestionsFor("
+   },
+   {
+    "ask": "How is the usage text printed?",
+    "file": "command.go",
+    "line": "func (c *Command) UsageFunc("
+   },
+   {
+    "ask": "How do I require an exact number of arguments?",
+    "file": "args.go",
+    "line": "func ExactArgs("
+   },
+   {
+    "ask": "How is the zsh completion script made?",
+    "file": "zsh_completions.go",
+    "line": "func (c *Command) genZshCompletion("
+   },
+   {
+    "ask": "How can two flags exclude each other?",
+    "file": "flag_groups.go",
+    "line": "func (c *Command) MarkFlagsMutuallyExclusive("
+   },
+   {
+    "ask": "In which order do the pre run and post run hooks run?",
+    "file": "command.go",
+    "line": "func (c *Command) execute("
+   },
+   {
+    "ask": "How are man pages generated?",
+    "file": "doc/man_docs.go",
+    "line": "func GenManTree("
+   },
+   {
+    "ask": "How are the docs written as markdown?",
+    "file": "doc/md_docs.go",
+    "line": "func GenMarkdownCustom("
+   },
+   {
+    "ask": "How does active help work?",
+    "file": "active_help.go",
+    "line": "func AppendActiveHelp("
+   },
+   {
+    "ask": "What happens when a required flag is missing?",
+    "file": "command.go",
+    "line": "func (c *Command) ValidateRequiredFlags("
+   },
+   {
+    "ask": "How do I group commands in the help?",
+    "file": "command.go",
+    "line": "func (c *Command) AddGroup("
+   }
+  ]
+ }
+]

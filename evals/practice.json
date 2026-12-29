@@ -1,0 +1,200 @@
+[
+ {
+  "repo": "expressjs/express",
+  "sha": "2b40687138943154feb41dbf378b3c795db54c72",
+  "questions": [
+   {
+    "ask": "How does res.json turn an object into a response?",
+    "file": "lib/response.js",
+    "line": "res.json = function json (obj) {"
+   },
+   {
+    "ask": "How does it pick the content type when I send a string?",
+    "file": "lib/response.js",
+    "line": "res.send = function send (body) {"
+   },
+   {
+    "ask": "Where are cookies set?",
+    "file": "lib/response.js",
+    "line": "res.cookie = function"
+   },
+   {
+    "ask": "How does a redirect work?",
+    "file": "lib/response.js",
+    "line": "res.redirect = function redirect (url) {"
+   },
+   {
+    "ask": "How does it know a request came over https behind a proxy?",
+    "file": "lib/request.js",
+    "line": "defineGetter(req, 'protocol'"
+   },
+   {
+    "ask": "How can I read a header from the request?",
+    "file": "lib/request.js",
+    "line": "req.header = function header (name) {"
+   },
+   {
+    "ask": "How are template files found on disk?",
+    "file": "lib/view.js",
+    "line": "View.prototype.lookup = function lookup (name) {"
+   },
+   {
+    "ask": "What are the default settings of a new app?",
+    "file": "lib/application.js",
+    "line": "app.defaultConfiguration = function"
+   },
+   {
+    "ask": "How does listen start the server?",
+    "file": "lib/application.js",
+    "line": "app.listen = function listen (...args) {"
+   },
+   {
+    "ask": "How do I register a template engine?",
+    "file": "lib/application.js",
+    "line": "app.engine = function engine (ext, fn) {"
+   },
+   {
+    "ask": "How are ETags generated?",
+    "file": "lib/utils.js",
+    "line": "function createETagGenerator"
+   },
+   {
+    "ask": "What happens with the trust proxy setting?",
+    "file": "lib/utils.js",
+    "line": "exports.compileTrust = function"
+   }
+  ]
+ },
+ {
+  "repo": "pallets/flask",
+  "sha": "49943b5a94413a530761350f04e896f76e8d620e",
+  "questions": [
+   {
+    "ask": "How is the session cookie signed?",
+    "file": "src/flask/sessions.py",
+    "line": "def get_signing_serializer("
+   },
+   {
+    "ask": "How does the flask command find my app?",
+    "file": "src/flask/cli.py",
+    "line": "def find_best_app("
+   },
+   {
+    "ask": "How is config loaded from environment variables?",
+    "file": "src/flask/config.py",
+    "line": "def from_prefixed_env("
+   },
+   {
+    "ask": "How do flashed messages work?",
+    "file": "src/flask/helpers.py",
+    "line": "def flash("
+   },
+   {
+    "ask": "How does the return value of a view become a response?",
+    "file": "src/flask/app.py",
+    "line": "def make_response("
+   },
+   {
+    "ask": "What happens when a view raises an exception?",
+    "file": "src/flask/app.py",
+    "line": "def handle_user_exception("
+   },
+   {
+    "ask": "How do blueprints register their routes on the app?",
+    "file": "src/flask/sansio/blueprints.py",
+    "line": "def register("
+   },
+   {
+    "ask": "How are dates turned into JSON?",
+    "file": "src/flask/json/provider.py",
+    "line": "def _default("
+   },
+   {
+    "ask": "How can a test change the session?",
+    "file": "src/flask/testing.py",
+    "line": "def session_transaction("
+   },
+   {
+    "ask": "When is the request context pushed and popped?",
+    "file": "src/flask/ctx.py",
+    "line": "def push("
+   },
+   {
+    "ask": "How does a class based view pick the method for GET or POST?",
+    "file": "src/flask/views.py",
+    "line": "class MethodView("
+   },
+   {
+    "ask": "How do I keep the request around while streaming a response?",
+    "file": "src/flask/helpers.py",
+    "line": "def stream_with_context(\n    generator_or_function"
+   }
+  ]
+ },
+ {
+  "repo": "gin-gonic/gin",
+  "sha": "83c3daf63456e7c05774e27678c345cad2f11a8d",
+  "questions": [
+   {
+    "ask": "How does it match a path to a handler?",
+    "file": "tree.go",
+    "line": "func (n *node) getValue("
+   },
+   {
+    "ask": "How does it recover from a panic?",
+    "file": "recovery.go",
+    "line": "func CustomRecoveryWithWriter("
+   },
+   {
+    "ask": "How does basic auth check the password?",
+    "file": "auth.go",
+    "line": "func BasicAuthForRealm("
+   },
+   {
+    "ask": "How is a JSON body bound to a struct?",
+    "file": "binding/json.go",
+    "line": "func decodeJSON("
+   },
+   {
+    "ask": "How are form fields mapped onto a struct?",
+    "file": "binding/form_mapping.go",
+    "line": "func mapping("
+   },
+   {
+    "ask": "How does the logger write each line?",
+    "file": "logger.go",
+    "line": "func LoggerWithConfig("
+   },
+   {
+    "ask": "How do route groups add their prefix?",
+    "file": "routergroup.go",
+    "line": "calculateAbsolutePath(relativePath string)"
+   },
+   {
+    "ask": "How does Next run the middleware chain?",
+    "file": "context.go",
+    "line": "func (c *Context) Next()"
+   },
+   {
+    "ask": "How does it find the client's IP address?",
+    "file": "context.go",
+    "line": "func (c *Context) ClientIP()"
+   },
+   {
+    "ask": "How are HTML templates rendered?",
+    "file": "render/html.go",
+    "line": "func (r HTML) Render("
+   },
+   {
+    "ask": "How do I switch off debug mode?",
+    "file": "mode.go",
+    "line": "func SetMode("
+   },
+   {
+    "ask": "How are static files served?",
+    "file": "routergroup.go",
+    "line": "createStaticHandler(relativePath string"
+   }
+  ]
+ }
+]

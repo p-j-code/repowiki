@@ -125,14 +125,23 @@ test('files that would not fit are never downloaded', async () => {
   const many = Array.from({ length: 16 }, (_, i) => `src/long${i}.js`)
   let downloads = 0
   globalThis.fetch = async () => { downloads++; return new Response('x'.repeat(7000), { status: 206, headers: { 'Content-Range': 'bytes 0-6999/9000' } }) }
-  const { read } = await call('ask', { paths: [...PATHS, ...many], read: many, question: 'Where does it start?' })
+  const { read } = await call('guide', { paths: [...PATHS, ...many], read: many })
   assert.equal(read.length, 7)
   assert.equal(downloads, 8)
 })
 
+test('a question looks past the start of a long file, and sends no more than fits', async () => {
+  const code = `${'const filler = 1\n'.repeat(3000)}\nfunction saveOrder() {}\n\n${'const filler = 1\n'.repeat(600)}`
+  globalThis.fetch = async (url, { headers }) => new Response(code, { status: 206, headers: { 'Content-Range': `${headers.Range.replace('=', ' ')}/${code.length}` } })
+  await call('ask', { question: 'How is an order saved?' })
+  const sent = asked[0].messages[1].content
+  assert.ok(sent.includes('function saveOrder()') && sent.includes('=== src/db.js (part of the file) ==='))
+  assert.ok(sent.length < 46_000)
+})
+
 test('the page picks the files, but only from the repo', async () => {
   assert.deepEqual((await call('guide', { read: ['src/db.js', 'src/index.js'] })).read, ['src/db.js', 'src/index.js'])
-  for (const read of [[], ['src/ghost.js'], 'src/db.js', Array(17).fill('src/db.js')]) assert.equal((await call('guide', { read })).status, 400)
+  for (const read of [[], ['src/ghost.js'], 'src/db.js', Array(19).fill('src/db.js')]) assert.equal((await call('guide', { read })).status, 400)
 })
 
 test('an answer that ran out of room ends at a full sentence', async () => {

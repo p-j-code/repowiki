@@ -3,14 +3,15 @@
 // read; the Worker reads them from GitHub itself, so nobody can feed the AI
 // made-up "source". Work the page can do stays there: a free Worker gets 10 ms.
 
-import { bestPart, chooseFiles, MAX_PATHS, parseRepo, readCommands, words } from '../public/repo.js'
+import { bestPieces, chooseFiles, MAX_PATHS, parseRepo, readCommands } from '../public/repo.js'
 import { answerQuestion, explainRepo } from './ai.js'
 
 const MAX_BODY = 250_000
 const MAX_FILE = 7_000 // what the AI sees of one file
-const MAX_READ = 24_000 // how far a question looks into a file
-const MAX_FILES = 16
+const MAX_READ = 64_000 // how far a question looks into a file
+const MAX_FILES = 18
 const MAX_SOURCE = 44_000
+const MAIN = 3 // files whose start always goes along with a question
 const DAY = 86_400
 const DAILY = { guide: 8, ask: 25 }
 
@@ -69,22 +70,20 @@ async function readStart(url, max) {
   return { text: (await response.text()).replace(/\uFFFD+$/, ''), cut: !(size <= max) }
 }
 
-async function readFile({ repo, sha }, path, terms) {
+async function readFile({ repo, sha }, path, max) {
   try {
     const url = `https://raw.githubusercontent.com/${repo}/${sha}/${path.split('/').map(encodeURIComponent).join('/')}`
-    const start = await readStart(url, terms.length ? MAX_READ : MAX_FILE)
-    const { text, cut } = bestPart(start.text, terms, MAX_FILE)
-    return text.trim() && !text.includes('\0') ? { path, text, cut: start.cut || cut } : null
+    const { text, cut } = await readStart(url, max)
+    return text.trim() && !text.includes('\0') ? { path, text, cut } : null
   } catch { return null }
 }
 
 /** Reads the files in order, a few at a time, until there is no room for more. */
 async function readFiles(wanted) {
-  const terms = words(wanted.question)
   const files = []
   let room = MAX_SOURCE
   for (let i = 0; i < wanted.read.length && room >= 400; i += 4) {
-    const some = await Promise.all(wanted.read.slice(i, i + 4).map((path) => readFile(wanted, path, terms)))
+    const some = await Promise.all(wanted.read.slice(i, i + 4).map((path) => readFile(wanted, path, MAX_FILE)))
     for (const file of some) {
       if (!file || room < 400) continue
       const text = file.text.slice(0, room)
@@ -94,6 +93,14 @@ async function readFiles(wanted) {
   }
   if (!files.length) throw new Refusal(404, 'unreadable')
   return files
+}
+
+/** For a question: look further into every file, then keep only the pieces that fit it best. */
+async function readPieces(wanted) {
+  const files = (await Promise.all(wanted.read.map((path) => readFile(wanted, path, MAX_READ)))).filter(Boolean)
+  const best = bestPieces(files, wanted.question, { room: MAX_SOURCE, always: chooseFiles(wanted.paths, { limit: MAIN }) })
+  if (!best.length) throw new Refusal(404, 'unreadable')
+  return best
 }
 
 async function hash(text) {
@@ -144,7 +151,7 @@ async function ask(request, env) {
   const wanted = await readRequest(request)
   if (wanted.question.length < 3) throw new Refusal(400, 'no_question')
   await takeTurn(request, env, 'ask')
-  const files = await readFiles(wanted)
+  const files = await readPieces(wanted)
   try {
     return json({ answer: await answerQuestion(env, { ...wanted, files }, wanted.question), read: files.map((f) => f.path) })
   } catch (error) {

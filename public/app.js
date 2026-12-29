@@ -147,7 +147,7 @@ function askSection(repo, turn) {
     reply.setAttribute('role', 'status')
     answers.prepend(el('li', {}, el('h3', { textContent: question }), reply))
     try {
-      const { answer, read } = await api('ask', { ...repo.request, question, read: chooseFiles(repo.request.paths, { question, limit: 14 }) })
+      const { answer, read } = await api('ask', { ...repo.request, question, read: chooseFiles(repo.request.paths, { question, limit: 18 }) })
       reply.replaceChildren(prose(answer, repo), readList(repo, read))
       input.value = ''
     } catch (error) { reply.textContent = say(error.code) }

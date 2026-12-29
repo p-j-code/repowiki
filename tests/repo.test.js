@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bestPart, chooseFiles, fewerPaths, inRepo, MAX_PATHS, parseRepo, readCommands, readFacts, sourcePaths } from '../public/repo.js'
+import { bestPieces, chooseFiles, fewerPaths, inRepo, MAX_PATHS, parseRepo, rankPieces, readCommands, readFacts, sourcePaths, splitCode } from '../public/repo.js'
 
 test('recognises the ways people write a repo', () => {
   for (const input of ['expressjs/express', ' expressjs/express ', 'https://github.com/expressjs/express', 'github.com/expressjs/express/tree/master/lib', 'git@github.com:expressjs/express.git', 'https://www.github.com/expressjs/express.git?tab=readme']) {
@@ -46,12 +46,40 @@ test('a question keeps the main code and leaves examples for last', () => {
   assert.ok(chosen.includes('lib/application.js') && chosen.includes('index.js'))
 })
 
-test('shows the part of a long file that the question is about', () => {
-  const text = `${'const filler = 1\n'.repeat(800)}function route(request) { return router.handle(request) }\n${'const more = 2\n'.repeat(800)}`
-  const part = bestPart(text, ['request', 'route'], 2000)
-  assert.ok(part.cut && part.text.length === 2000 && part.text.includes('function route(request)'))
-  assert.deepEqual(bestPart('short', ['request'], 2000), { text: 'short', cut: false })
-  assert.ok(bestPart(text, ['nothing'], 2000).text.startsWith('const filler'))
+test('pieces add up to the whole file, and begin where something new begins', () => {
+  const code = Array.from({ length: 60 }, (_, i) => `function part${i}() {\n  return ${i}\n${'  // more\n'.repeat(i)}}\n`).join('\n')
+  for (const text of [code, 'short', 'x'.repeat(5000), 'a\n\n\nb\r\n\r\nc', '']) {
+    const pieces = splitCode(text)
+    assert.equal(pieces.map((p) => p.text).join(''), text)
+    pieces.forEach((p) => assert.equal(text.slice(p.at, p.at + p.text.length), p.text))
+  }
+  const pieces = splitCode(code)
+  assert.ok(pieces.length > 5 && pieces.every((p) => p.text.length <= 1500 && p.text.startsWith('function part')))
+})
+
+const filler = 'const filler = 1\n'.repeat(800)
+const long = { path: 'src/server.js', text: `${filler}\nfunction route(request) { return router.handle(request) }\n\n${filler}` }
+
+test('a question finds the piece it is about, however far down it is', () => {
+  assert.ok(rankPieces([long], 'How does a request find its route?')[0].text.includes('function route(request)'))
+  const [file] = bestPieces([long], 'How does a request find its route?', { room: 3000 })
+  assert.ok(file.cut && file.text.length <= 3000 && file.text.includes('function route(request)'))
+  assert.ok(bestPieces([long], 'nothing like it', { room: 3000 })[0].text.startsWith('const filler'))
+})
+
+test('a rare word counts for more than one that is everywhere, and making a thing for more than using it', () => {
+  const [common, rare] = [{ path: 'a.js', text: 'app app app app app app' }, { path: 'b.js', text: 'app cookie' }]
+  assert.equal(rankPieces([common, rare, { path: 'c.js', text: 'app' }], 'app cookie')[0].text, rare.text)
+  const files = [{ path: 'a.js', text: 'redirect(one); redirect(two)' }, { path: 'b.js', text: 'function redirect(url) {}' }]
+  assert.equal(rankPieces(files, 'redirect')[0].file, 1)
+})
+
+test('the start of the main files goes along, and pieces stay in order', () => {
+  const readme = { path: 'README.md', text: 'About this project' }
+  const files = bestPieces([long, readme], 'route', { room: 3000, always: ['README.md'] })
+  assert.deepEqual(files.map((f) => f.path), ['src/server.js', 'README.md'])
+  const twice = { path: 'x.js', text: `function route() {}\n\n${filler}\nfunction routeAgain() {}\n` }
+  assert.match(bestPieces([twice], 'route', { room: 3000 })[0].text, /^function route\(\)[\s\S]*\n\[\.\.\.\]\n[\s\S]*routeAgain/)
 })
 
 test('counts languages and folders', () => {
